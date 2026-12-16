@@ -395,6 +395,8 @@ public partial class WorldClient
     [HandlesSmsg(Opcode.SMSG_SPELL_FAILED_OTHER)]
     internal void HandleSpellFailedOther(WorldPacket packet)
     {
+        Opcode received = packet.GetUniversalOpcode(false);
+
         WowGuid128 casterUnit;
         if (LegacyVersion.AddedInVersion(ClientVersionBuild.V2_0_1_6180))
             casterUnit = packet.ReadPackedGuid().To128(GetSession().GameState);
@@ -408,10 +410,12 @@ public partial class WorldClient
         byte reason = 61;
         if (LegacyVersion.AddedInVersion(ClientVersionBuild.V3_0_2_9056))
             reason = (byte)LegacyVersion.ConvertSpellCastResult(packet.ReadUInt8());
+        else if (received == Opcode.SMSG_SPELL_FAILURE)
+            reason = (byte)LegacyVersion.ConvertSpellCastResult(packet.ReadUInt8());
 
-        // 3.3.5a and 4.3.4 servers send both packets themselves (Spell::SendInterrupted); a 1.12
-        // server sends SMSG_SPELL_FAILED_OTHER alone.
-        bool sentAsPair = LegacyVersion.AddedInVersion(ClientVersionBuild.V3_0_2_9056);
+        // TBC, 3.3.5a and 4.3.4 servers send both packets themselves (Spell::SendInterrupted);
+        // a 1.12 server sends SMSG_SPELL_FAILED_OTHER alone.
+        bool sentAsPair = LegacyVersion.AddedInVersion(ClientVersionBuild.V2_0_1_6180);
 
         WowGuid128 castId;
         uint spellVisual;
@@ -453,7 +457,6 @@ public partial class WorldClient
         }
 
         // A server that sends both has each one go over once, as a native server sends them.
-        Opcode received = packet.GetUniversalOpcode(false);
         if (!sentAsPair || received == Opcode.SMSG_SPELL_FAILURE)
         {
             SpellFailure spell = new SpellFailure();
